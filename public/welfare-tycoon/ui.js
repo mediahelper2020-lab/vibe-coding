@@ -21,9 +21,15 @@ const UI = (() => {
   let lastBudget = null;
   let hooks = {};
 
+  /* ---------- 로컬 저장소 (차단된 환경에서도 죽지 않도록) ---------- */
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 무시 */ } },
+  };
+
   /* ---------- 사운드 ---------- */
   let audioCtx = null;
-  let muted = localStorage.getItem('wt_muted') === '1';
+  let muted = store.get('wt_muted') === '1';
   function beep(freq, dur = 0.08, type = 'sine', gain = 0.05) {
     if (muted) return;
     try {
@@ -814,7 +820,7 @@ const UI = (() => {
     $('#menuSave').onclick = () => { Sim.save(); toast('저장되었습니다.', 'ok'); };
     $('#menuMute').onclick = () => {
       muted = !muted;
-      localStorage.setItem('wt_muted', muted ? '1' : '0');
+      store.set('wt_muted', muted ? '1' : '0');
       closeModal(); openMenu();
     };
     $('#menuReset').onclick = () => {
