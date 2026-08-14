@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>마을 사회복지 타이쿤</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏘️</text></svg>" />
+<style>
+  :root {
+    --panel: rgba(16, 24, 35, .92);
+    --panel-solid: #16202c;
+    --line: rgba(255, 255, 255, .09);
+    --ink: #eef4fb;
+    --ink-2: #b9c7d6;
+    --ink-3: #8496a9;
+    --accent: #4d8fd6;
+    --good: #2fa07f;
+    --warn: #c8862f;
+    --bad: #cf5f5f;
+    --c-senior: #4d8fd6;
+    --c-disabled: #c07f2b;
+    --c-basic: #2fa07f;
+    --c-general: #a96fd0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+    background: #0d1420; color: var(--ink); user-select: none;
+  }
+  #scene { position: fixed; inset: 0; display: block; }
+
+  .glass {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+  }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: 14px; left: 14px; padding: 12px 16px; min-width: 230px; z-index: 10; }
+  #hud .village { font-size: 17px; font-weight: 800; letter-spacing: .3px; }
+  #hud .date { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  #hud .budget { margin-top: 8px; font-size: 20px; font-weight: 800; color: #ffd98a; font-variant-numeric: tabular-nums; }
+  #hud .budget.minus { color: var(--bad); }
+  #hud .sub { color: var(--ink-3); font-size: 11.5px; margin-top: 3px; }
+
+  #metrics { position: fixed; top: 14px; right: 14px; padding: 12px 16px; z-index: 10; min-width: 250px; }
+  .metric { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
+  .metric .lb { width: 58px; color: var(--ink-2); flex: none; }
+  .metric .bar { flex: 1; height: 8px; background: rgba(255,255,255,.10); border-radius: 4px; overflow: hidden; }
+  .metric .bar i { display: block; height: 100%; border-radius: 4px; transition: width .5s; }
+  .metric .val { width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #goalLine { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11.5px; line-height: 1.5; }
+
+  /* ---------- 로그 피드 ---------- */
+  #logfeed {
+    position: fixed; left: 14px; bottom: 92px; width: 360px; max-height: 34vh;
+    overflow-y: auto; z-index: 9; display: flex; flex-direction: column-reverse;
+    gap: 6px; padding: 4px; scrollbar-width: thin; pointer-events: auto;
+    -webkit-mask-image: linear-gradient(to top, #000 78%, transparent);
+            mask-image: linear-gradient(to top, #000 78%, transparent);
+  }
+  .logitem {
+    background: rgba(13, 20, 30, .82); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 11px; font-size: 12.5px; line-height: 1.45;
+    color: var(--ink-2); animation: rise .35s ease;
+  }
+  .logitem b { color: var(--ink); }
+  .logitem .ym { color: var(--ink-3); font-size: 10.5px; margin-right: 6px; }
+  .logitem.warn { border-color: rgba(207, 95, 95, .5); color: #f0c0c0; }
+  .logitem.money { border-color: rgba(255, 217, 138, .4); }
+  .logitem.move { border-color: rgba(47, 160, 127, .5); }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ---------- 툴바 ---------- */
+  #toolbar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: flex; gap: 8px; padding: 10px; z-index: 20; align-items: center;
+  }
+  .tbtn {
+    border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink);
+    border-radius: 10px; padding: 10px 14px; font-size: 13.5px; font-weight: 700;
+    cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 7px;
+    transition: background .15s, transform .1s; white-space: nowrap;
+  }
+  .tbtn:hover { background: rgba(255,255,255,.12); }
+  .tbtn:active { transform: scale(.96); }
+  .tbtn.primary { background: var(--accent); border-color: transparent; }
+  .tbtn.primary:hover { background: #5f9de0; }
+  .tbtn.on { background: rgba(77, 143, 214, .35); border-color: var(--accent); }
+  .tbtn .ico { font-size: 16px; }
+
+  /* ---------- 모드 힌트 ---------- */
+  #modeHint {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    padding: 9px 16px; z-index: 15; display: none; align-items: center; gap: 12px; font-size: 13px;
+  }
+  #modeHint button {
+    border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--ink);
+    border-radius: 8px; padding: 4px 10px; cursor: pointer; font-family: inherit; font-size: 12px;
+  }
+
+  /* ---------- 사이드 패널 ---------- */
+  #sidepanel {
+    position: fixed; top: 14px; right: 14px; bottom: 92px; width: 420px; max-width: calc(100vw - 28px);
+    z-index: 30; display: none; flex-direction: column; overflow: hidden;
+  }
+  #sidepanel header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; border-bottom: 1px solid var(--line); flex: none;
+  }
+  #sidepanel header h2 { font-size: 16px; }
+  #panelBody { overflow-y: auto; padding: 14px 16px; flex: 1; scrollbar-width: thin; }
+
+  .xbtn {
+    border: none; background: rgba(255,255,255,.08); color: var(--ink-2); width: 28px; height: 28px;
+    border-radius: 8px; cursor: pointer; font-size: 14px; font-family: inherit;
+  }
+  .xbtn:hover { background: rgba(255,255,255,.16); }
+
+  /* ---------- 카드/공용 ---------- */
+  .card {
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+    background: rgba(255,255,255,.035);
+  }
+  .card h3 { font-size: 14.5px; margin-bottom: 4px; }
+  .card .desc { color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  .muted { color: var(--ink-3); font-size: 12px; }
+  .price { color: #ffd98a; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+    padding: 2px 9px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.08); color: var(--ink-2);
+  }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .chip.senior i { background: var(--c-senior); } .chip.disabled i { background: var(--c-disabled); }
+  .chip.basic i { background: var(--c-basic); } .chip.general i { background: var(--c-general); }
+  .chip.all i { background: linear-gradient(90deg, var(--c-senior), var(--c-general)); }
+
+  .btn {
+    border: none; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit; background: var(--accent); color: #fff;
+    transition: filter .15s, transform .1s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: scale(.97); }
+  .btn.ghostb { background: rgba(255,255,255,.09); color: var(--ink); }
+  .btn.danger { background: var(--bad); }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  input[type=text], textarea, select {
+    width: 100%; background: rgba(255,255,255,.06); border: 1px solid var(--line);
+    color: var(--ink); border-radius: 9px; padding: 9px 11px; font-size: 13.5px; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { outline: 1.5px solid var(--accent); }
+  textarea { resize: vertical; min-height: 76px; line-height: 1.5; }
+  select option { background: var(--panel-solid); }
+  label.fl { display: block; font-size: 12px; color: var(--ink-2); margin: 12px 0 5px; font-weight: 700; }
+
+  /* ---------- 모달 ---------- */
+  #modalWrap {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; background: rgba(5, 9, 15, .55);
+  }
+  #modal {
+    width: 560px; max-width: calc(100vw - 32px); max-height: 86vh; overflow-y: auto;
+    padding: 22px 24px; scrollbar-width: thin; animation: pop .22s ease;
+  }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  #modal h2 { font-size: 18px; margin-bottom: 10px; }
+  #modal p.lead { color: var(--ink-2); font-size: 13.5px; line-height: 1.65; }
+
+  /* ---------- 토스트 ---------- */
+  #toasts { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .toast {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 18px; font-size: 13.5px; font-weight: 600; animation: rise .25s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 80vw;
+  }
+  .toast.err { border-color: var(--bad); color: #f4c9c9; }
+  .toast.ok { border-color: var(--good); }
+
+  /* ---------- 통계 ---------- */
+  .statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .stattile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.03); }
+  .stattile .k { color: var(--ink-3); font-size: 11px; }
+  .stattile .v { font-size: 17px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .chartbox { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: rgba(255,255,255,.03); }
+  .chartbox h4 { font-size: 13px; margin-bottom: 8px; color: var(--ink-2); }
+  .chartbox canvas { width: 100%; display: block; }
+  .hbar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+  .hbar .lb { width: 96px; color: var(--ink-2); flex: none; display: flex; gap: 6px; align-items: center; }
+  .hbar .lb i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .hbar .track { flex: 1; height: 12px; background: rgba(255,255,255,.07); border-radius: 6px; overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; border-radius: 6px; }
+  .hbar .vv { width: 64px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table.datatable { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.datatable th, table.datatable td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  table.datatable th { color: var(--ink-3); font-weight: 600; }
+  table.datatable td:first-child, table.datatable th:first-child { text-align: left; }
+
+  /* ---------- 별점/코멘트 ---------- */
+  .stars { color: #ffd98a; letter-spacing: 1px; font-size: 13px; }
+  .commentbox { border-left: 3px solid var(--line); margin: 7px 0 0 2px; padding: 4px 10px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .commentbox b { color: var(--ink); font-size: 12px; }
+
+  /* ---------- 욕구/사례 ---------- */
+  .need { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; background: rgba(255,255,255,.03); }
+  .need.resolved { border-color: rgba(47, 160, 127, .55); background: rgba(47, 160, 127, .07); }
+  .need .nt { font-weight: 700; font-size: 13px; display: flex; gap: 7px; align-items: center; }
+  .need .nd { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+  .linkrow { display: flex; gap: 8px; margin-top: 8px; }
+  .linkrow select { flex: 1; }
+
+  .goalhit { color: var(--good); font-weight: 700; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 4px; }
+
+  @media (max-width: 720px) {
+    #sidepanel { width: calc(100vw - 28px); }
+    #logfeed { width: calc(100vw - 28px); max-height: 22vh; }
+    #metrics { display: none; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud" class="glass">
+    <div class="village" id="hudVillage">행복마을</div>
+    <div class="date" id="hudDate">1년차 3월</div>
+    <div class="budget" id="hudBudget">50억 원</div>
+    <div class="sub" id="hudUpkeep">월 고정지출 0원</div>
+  </div>
+
+  <div id="metrics" class="glass">
+    <div class="metric"><span class="lb">인구</span><span class="bar"><i id="mPopBar" style="background:var(--c-senior)"></i></span><span class="val" id="mPop">500명</span></div>
+    <div class="metric"><span class="lb">만족도</span><span class="bar"><i id="mSatBar" style="background:var(--good)"></i></span><span class="val" id="mSat">42점</span></div>
+    <div class="metric"><span class="lb">평판</span><span class="bar"><i id="mRepBar" style="background:var(--c-general)"></i></span><span class="val" id="mRep">30점</span></div>
+    <div id="goalLine">🎯 목표: 인구 <b>1,000명</b> · 평균 만족도 <b>80점</b><br><span id="goalProgress"></span></div>
+  </div>
+
+  <div id="modeHint" class="glass">
+    <span id="modeHintText">빈 잔디밭을 클릭해 배치하세요</span>
+    <button id="modeCancelBtn">취소 (ESC)</button>
+  </div>
+
+  <div id="logfeed"></div>
+
+  <div id="toolbar" class="glass">
+    <button class="tbtn" data-panel="build"><span class="ico">🏗️</span>건설</button>
+    <button class="tbtn" data-panel="programs"><span class="ico">📋</span>프로그램</button>
+    <button class="tbtn" data-panel="cases"><span class="ico">🤝</span>사례관리<span id="caseBadge" class="chip" style="display:none"></span></button>
+    <button class="tbtn" data-panel="stats"><span class="ico">📊</span>통계</button>
+    <button class="tbtn primary" id="nextBtn"><span class="ico">▶</span>다음 달</button>
+    <button class="tbtn" id="autoBtn" title="자동 진행"><span class="ico">⏩</span>자동</button>
+    <button class="tbtn" id="menuBtn" title="메뉴"><span class="ico">⚙️</span></button>
+  </div>
+
+  <div id="sidepanel" class="glass">
+    <header>
+      <h2 id="panelTitle">패널</h2>
+      <button class="xbtn" id="panelClose">✕</button>
+    </header>
+    <div id="panelBody"></div>
+  </div>
+
+  <div id="modalWrap"><div id="modal" class="glass"></div></div>
+  <div id="toasts"></div>
+
+  <script src="three.min.js"></script>
+  <script src="data.js"></script>
+  <script src="sim.js"></script>
+  <script src="world.js"></script>
+  <script src="ui.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
