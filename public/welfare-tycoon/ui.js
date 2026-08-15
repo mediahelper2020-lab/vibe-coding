@@ -162,11 +162,47 @@ const UI = (() => {
   /* ---------- 건설 ---------- */
   function renderBuild() {
     const G = Sim.state;
-    $('#panelTitle').textContent = '🏗️ 복지시설 건설';
+    $('#panelTitle').textContent = '🏗️ 건설';
     const body = $('#panelBody');
 
-    let html = `<p class="lede">시설을 고르면 3D 지도에서 <b>빈 잔디밭</b>을 클릭해 배치합니다.
-      프로그램은 시설이 있어야 열 수 있고, 시설마다 매달 유지비가 나갑니다.</p>`;
+    const owned = G.parcels.length;
+    const roadKm = G.roads.length;
+
+    let html = `<p class="lede">시설은 <b>우리 마을 땅</b> 위, 그리고 <b>도로에 접한</b> 자리에만 지을 수 있습니다.
+      땅이 모자라면 부지를 매입하고, 길이 없으면 먼저 도로를 내세요.</p>
+
+    <div class="statgrid" style="margin-bottom:14px">
+      <div class="stattile"><div class="k">보유 부지</div><div class="v num">${owned}구역</div></div>
+      <div class="stattile"><div class="k">도로</div><div class="v num">${roadKm}칸</div></div>
+    </div>
+
+    <div class="card">
+      <div class="row spread" style="align-items:flex-start">
+        <h3>🗺️ 부지 매입</h3>
+        <span class="price">${fmt(Sim.landPrice())}</span>
+      </div>
+      <div class="desc">마을과 맞닿은 구역(4×4칸)을 사들여 마을을 넓힙니다. 넓힐수록 다음 구역이 비싸집니다.</div>
+      <div class="row spread" style="margin-top:10px">
+        <span class="muted">지도에서 노란 테두리 구역을 클릭</span>
+        <button class="btn small" id="landBtn" ${G.budget >= Sim.landPrice() ? '' : 'disabled'}>
+          ${G.budget >= Sim.landPrice() ? '땅 사기' : '예산 부족'}</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row spread" style="align-items:flex-start">
+        <h3>🛣️ 도로 건설</h3>
+        <span class="price">${fmt(DATA.ROAD.cost)}/칸</span>
+      </div>
+      <div class="desc">우리 땅 위에 길을 냅니다. 지도에서 <b>끌면 이어서</b> 깔립니다. 시설은 도로에 접해야 지을 수 있습니다.</div>
+      <div class="row spread" style="margin-top:10px">
+        <span class="muted">철거 모드에서 도로를 클릭하면 걷어냅니다</span>
+        <button class="btn small" id="roadBtn">길 내기</button>
+      </div>
+    </div>
+
+    <div class="hr"></div>
+    <div class="secthead"><span>복지시설</span></div>`;
 
     for (const def of DATA.BUILDINGS) {
       const built = G.buildings.filter(b => b.defId === def.id).length;
@@ -196,13 +232,16 @@ const UI = (() => {
           <h3>🧨 철거</h3>
           <button class="btn small danger" id="bulldozeBtn">철거 모드</button>
         </div>
-        <div class="desc">지도에서 시설을 클릭하면 건축비의 30%를 환급받고 철거합니다.</div>
+        <div class="desc">시설을 클릭하면 건축비의 30%를 환급받고 철거합니다.
+          도로를 클릭하면 ${fmt(DATA.ROAD.refund)}을 돌려받고 걷어냅니다.</div>
       </div>`;
 
     body.innerHTML = html;
     stagger(body);
     body.querySelectorAll('[data-build]').forEach(btn =>
       btn.onclick = () => { sfx.click(); hooks.startBuild(btn.dataset.build); });
+    $('#landBtn').onclick = () => { sfx.click(); hooks.startLand(); };
+    $('#roadBtn').onclick = () => { sfx.click(); hooks.startRoad(); };
     $('#bulldozeBtn').onclick = () => { sfx.click(); hooks.startBulldoze(); };
   }
 
@@ -537,6 +576,10 @@ const UI = (() => {
         <div class="stattile"><div class="k">평판</div><div class="v num">${G.rep.toFixed(0)}점</div></div>
         <div class="stattile"><div class="k">총 수입</div><div class="v num">${fmt(5e9 + G.totalGrant)}</div></div>
         <div class="stattile"><div class="k">누적 집행</div><div class="v num">${fmt(G.totalSpent)}</div></div>
+        <div class="stattile"><div class="k">보유 부지</div><div class="v num">${G.parcels.length}구역</div></div>
+        <div class="stattile"><div class="k">도로</div><div class="v num">${G.roads.length}칸</div></div>
+        <div class="stattile"><div class="k">토지 매입비</div><div class="v num">${fmt(G.totalLand || 0)}</div></div>
+        <div class="stattile"><div class="k">도로 공사비</div><div class="v num">${fmt(G.totalRoad || 0)}</div></div>
         <div class="stattile"><div class="k">운영 프로그램</div><div class="v num">${G.programs.filter(p => p.active).length}개</div></div>
         <div class="stattile"><div class="k">종결 사례</div><div class="v num">${G.closedCases}건</div></div>
       </div>
@@ -755,7 +798,8 @@ const UI = (() => {
         주민의 절반은 <b>독거노인 · 발달장애인 · 기초생활수급자</b>입니다.
       </p>
       <div class="hr"></div>
-      <div class="card"><h3>🏗️ 짓는다</h3><div class="desc">복지관·가족센터·경로당을 예산 안에서 건축합니다.</div></div>
+      <div class="card"><h3>🗺️ 넓힌다</h3><div class="desc">부지를 매입해 마을을 넓히고, 직접 길을 내어 골목을 잇습니다.</div></div>
+      <div class="card"><h3>🏗️ 짓는다</h3><div class="desc">복지관·가족센터·경로당을 예산 안에서 건축합니다. 시설은 도로에 접해야 지을 수 있습니다.</div></div>
       <div class="card"><h3>📋 기획한다</h3><div class="desc">제목과 설명을 직접 써서 우리 마을만의 프로그램을 만듭니다. 참여자 수와 생생한 반응이 돌아옵니다.</div></div>
       <div class="card"><h3>🤝 연계한다</h3><div class="desc">사례관리로 주민 한 분 한 분의 취약점에 맞는 지역자원을 이어줍니다.</div></div>
       <p class="muted" style="margin-top:12px">

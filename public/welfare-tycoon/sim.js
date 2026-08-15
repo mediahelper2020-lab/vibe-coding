@@ -43,15 +43,36 @@ const Sim = (() => {
   }
 
   /* ---------- 새 게임 ---------- */
+  function initialParcels() {
+    const { INIT_MIN, INIT_MAX } = DATA.MAP;
+    const out = [];
+    for (let px = INIT_MIN; px <= INIT_MAX; px++)
+      for (let pz = INIT_MIN; pz <= INIT_MAX; pz++) out.push(px + ',' + pz);
+    return out;
+  }
+
+  // 시작 시 보유 구역 한가운데를 가로지르는 십자 도로
+  function initialRoads() {
+    const { PARCEL, INIT_MIN, INIT_MAX } = DATA.MAP;
+    const lo = INIT_MIN * PARCEL, hi = (INIT_MAX + 1) * PARCEL - 1;
+    const mid = Math.floor((lo + hi) / 2);
+    const out = new Set();
+    for (let i = lo; i <= hi; i++) { out.add(i + ',' + mid); out.add(mid + ',' + i); }
+    return [...out];
+  }
+
   function newGame(villageName) {
     G = {
       village: villageName || '행복마을',
+      seed: Math.floor(Math.random() * 2 ** 31),   // 지형을 매번 같게 재현하기 위한 씨앗
       month: 3, year: 1, turn: 0,          // 1년차 3월(회계연도 시작)부터
       budget: START_BUDGET,
-      totalGrant: 0, totalSpent: 0,
+      totalGrant: 0, totalSpent: 0, totalLand: 0, totalRoad: 0,
       pop: { senior: 85, disabled: 40, basic: 125, general: 250 },
       sat: { senior: 40, disabled: 38, basic: 41, general: 47 },
       rep: 30,
+      parcels: initialParcels(),   // 보유한 구역 ["px,pz", …]
+      roads: initialRoads(),       // 깔린 도로 타일 ["x,z", …]
       buildings: [],       // {id, defId, x, z}
       programs: [],        // 프로그램 객체
       cases: [],           // 사례 객체
@@ -59,12 +80,96 @@ const Sim = (() => {
       log: [],             // {turn, kind, text}
       history: [],         // {turn, label, pop, sat, rep, budget}
       won: false,
-      seenIntro: false,
     };
     for (let i = 0; i < 4; i++) G.cases.push(makeCase());
     addLog('sys', `${G.village}에 사회복지 예산 ${fmtWon(START_BUDGET)}이 교부되었습니다. 더 나은 마을을 만들어 주세요!`);
     pushHistory();
     return G;
+  }
+
+  /* ---------- 토지 ---------- */
+  const parcelKey = (px, pz) => px + ',' + pz;
+  const parcelOf = (x, z) => [Math.floor(x / DATA.MAP.PARCEL), Math.floor(z / DATA.MAP.PARCEL)];
+
+  function isParcelOwned(px, pz) { return G.parcels.includes(parcelKey(px, pz)); }
+
+  function isOwned(x, z) {
+    const { GRID } = DATA.MAP;
+    if (x < 0 || z < 0 || x >= GRID || z >= GRID) return false;
+    const [px, pz] = parcelOf(x, z);
+    return isParcelOwned(px, pz);
+  }
+
+  // 다음에 살 구역의 가격 (보유 구역이 늘수록 비싸진다)
+  function landPrice() {
+    const bought = G.parcels.length - initialParcels().length;
+    return DATA.LAND.base + bought * DATA.LAND.step;
+  }
+
+  // 이미 보유한 구역과 맞닿아 있어야 살 수 있다
+  function isParcelBuyable(px, pz) {
+    const { PARCELS } = DATA.MAP;
+    if (px < 0 || pz < 0 || px >= PARCELS || pz >= PARCELS) return false;
+    if (isParcelOwned(px, pz)) return false;
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => isParcelOwned(px + dx, pz + dz));
+  }
+
+  function buyParcel(px, pz) {
+    if (!isParcelBuyable(px, pz)) return { ok: false, msg: '이미 보유한 땅과 맞닿은 구역만 매입할 수 있습니다.' };
+    const price = landPrice();
+    if (G.budget < price) return { ok: false, msg: `예산이 부족합니다. (필요: ${fmtWon(price)})` };
+    G.parcels.push(parcelKey(px, pz));
+    G.budget -= price;
+    G.totalSpent += price;
+    G.totalLand += price;
+    addLog('land', `🗺️ 새 부지를 매입했습니다. (${fmtWon(price)}) 마을이 넓어졌습니다 — 총 ${G.parcels.length}개 구역.`);
+    return { ok: true, price };
+  }
+
+  /* ---------- 도로 ---------- */
+  const isRoad = (x, z) => G.roads.includes(x + ',' + z);
+
+  function hasRoadAccess(x, z, size = 1) {
+    for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) {
+      const tx = x + dx, tz = z + dz;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oz]) => isRoad(tx + ox, tz + oz))) return true;
+    }
+    return false;
+  }
+
+  function buildRoad(x, z) {
+    if (!isOwned(x, z)) return { ok: false, msg: '우리 마을 땅에만 도로를 낼 수 있습니다.' };
+    if (isRoad(x, z)) return { ok: false, msg: '이미 도로입니다.' };
+    if (G.budget < DATA.ROAD.cost) return { ok: false, msg: '공사비가 부족합니다.' };
+    G.roads.push(x + ',' + z);
+    G.budget -= DATA.ROAD.cost;
+    G.totalSpent += DATA.ROAD.cost;
+    G.totalRoad += DATA.ROAD.cost;
+    return { ok: true };
+  }
+
+  function removeRoad(x, z) {
+    const i = G.roads.indexOf(x + ',' + z);
+    if (i < 0) return { ok: false, msg: '도로가 아닙니다.' };
+
+    // 이 길을 걷어내면 도로와 끊어지는 시설이 있는지 먼저 확인한다
+    const rest = new Set(G.roads.filter((_, k) => k !== i));
+    const stranded = G.buildings.find(b => {
+      const def = getDef(b.defId);
+      for (let dx = 0; dx < def.size; dx++) for (let dz = 0; dz < def.size; dz++) {
+        const tx = b.x + dx, tz = b.z + dz;
+        if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oz]) => rest.has((tx + ox) + ',' + (tz + oz)))) return false;
+      }
+      return true;
+    });
+    if (stranded) return {
+      ok: false,
+      msg: `${getDef(stranded.defId).name}이(가) 도로와 끊어집니다. 다른 길을 먼저 내주세요.`,
+    };
+
+    G.roads.splice(i, 1);
+    G.budget += DATA.ROAD.refund;
+    return { ok: true };
   }
 
   /* ---------- 로그/기록 ---------- */
@@ -92,9 +197,21 @@ const Sim = (() => {
   function getDef(defId) { return DATA.BUILDINGS.find(b => b.id === defId); }
   function hasBuilding(defId) { return G.buildings.some(b => b.defId === defId); }
 
+  // 부지 조건: 우리 땅 + 도로에 접함. (3D 배치 가능 여부는 World가 함께 본다)
+  function checkSite(def, x, z) {
+    for (let dx = 0; dx < def.size; dx++) for (let dz = 0; dz < def.size; dz++) {
+      if (!isOwned(x + dx, z + dz)) return { ok: false, msg: '우리 마을 땅이 아닙니다. 먼저 부지를 매입하세요.' };
+      if (isRoad(x + dx, z + dz)) return { ok: false, msg: '도로 위에는 지을 수 없습니다.' };
+    }
+    if (!hasRoadAccess(x, z, def.size)) return { ok: false, msg: '도로에 접해야 지을 수 있습니다. 길을 먼저 내주세요.' };
+    return { ok: true };
+  }
+
   function build(defId, x, z) {
     const def = getDef(defId);
     if (!def) return { ok: false, msg: '알 수 없는 시설입니다.' };
+    const site = checkSite(def, x, z);
+    if (!site.ok) return site;
     if (G.budget < def.cost) return { ok: false, msg: `예산이 부족합니다. (필요: ${fmtWon(def.cost)})` };
     const inst = { id: uid('bld'), defId, x, z };
     G.buildings.push(inst);
@@ -434,21 +551,29 @@ const Sim = (() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
-      G = JSON.parse(raw);
-      return G;
+      const s = JSON.parse(raw);
+      // 토지·도로가 없던 이전 저장본도 열리도록 기본값을 채운다
+      if (!s.parcels) s.parcels = initialParcels();
+      if (!s.roads) s.roads = initialRoads();
+      if (s.seed === undefined) s.seed = 1;
+      s.totalLand = s.totalLand || 0;
+      s.totalRoad = s.totalRoad || 0;
+      return s;
     } catch (e) { return null; }
   }
+  function restore(s) { G = s; return G; }
   function reset() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     G = null;
   }
-
   return {
     get state() { return G; },
-    GOAL, newGame, load, save, reset,
-    build, demolish, getDef, hasBuilding, upkeepTotal,
+    GOAL, newGame, load, restore, save, reset,
+    build, demolish, getDef, hasBuilding, upkeepTotal, checkSite,
     createProgram, setProgramActive, hostableFacilities, detectKeywords,
     linkResource, openCases, resourceAvailable, makeCase,
     nextMonth, totalPop, avgSat, fmtWon, addLog,
+    isOwned, isParcelOwned, isParcelBuyable, landPrice, buyParcel,
+    isRoad, hasRoadAccess, buildRoad, removeRoad,
   };
 })();
