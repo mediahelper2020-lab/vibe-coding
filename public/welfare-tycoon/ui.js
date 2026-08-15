@@ -1,5 +1,5 @@
 /* =========================================================
- * 마을 사회복지 타이쿤 — UI (HUD, 패널, 모달, 차트, 사운드)
+ * 복지마을 타이쿤 — UI (HUD, 패널, 모달, 차트, 사운드)
  * ========================================================= */
 'use strict';
 
@@ -791,7 +791,7 @@ const UI = (() => {
     showModal(`
       <div style="text-align:center; margin-bottom:6px">
         <div style="font-size:44px; line-height:1">🏘️</div>
-        <h2 style="margin-top:8px">마을 사회복지 타이쿤</h2>
+        <h2 style="margin-top:8px">복지마을 타이쿤</h2>
       </div>
       <p class="lead" style="text-align:center">
         인구 <b>500명</b>의 작은 마을에 사회복지 예산 <b style="color:var(--gold)">50억 원</b>이 교부되었습니다.<br>
