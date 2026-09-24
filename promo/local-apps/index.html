@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1080">
+<title>복지인사이트 로컬앱스</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&family=Space+Mono:wght@400;700&display=block" rel="stylesheet">
+<style>
+  :root {
+    --navy-900: #141c38;
+    --navy-800: #1b2548;
+    --navy-600: #2c3d73;
+    --blue-400: #5ab4f0;
+    --blue-300: #8fd0ff;
+    --ink-200: #aebbdc;
+    --logo: #24438f;
+    --mono: "Space Mono", "Noto Sans KR", monospace;
+    --sans: "Noto Sans KR", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; background: var(--navy-900); }
+  #stage {
+    position: relative; width: 1080px; height: 1080px; overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 95% 0%, #5873bd 0%, #3a4f8f 38%, #232f5c 70%, #161f3e 100%);
+    font-family: var(--sans); color: #fff;
+  }
+  #grid, #dots { position: absolute; inset: -60px; pointer-events: none; }
+  #grid {
+    background-image:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  #dots {
+    background-image: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.5px);
+    background-size: 12px 12px;
+    mask-image: radial-gradient(80% 80% at 70% 20%, #000 0%, transparent 85%);
+  }
+  #particles { position: absolute; inset: 0; }
+  .pt { position: absolute; border-radius: 50%; background: var(--blue-300); }
+  #scan {
+    position: absolute; left: 0; right: 0; height: 160px;
+    background: linear-gradient(180deg, transparent, rgba(143,208,255,.07), transparent);
+  }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(90% 90% at 50% 50%, transparent 55%, rgba(8,12,28,.55) 100%);
+  }
+  #flash { position: absolute; inset: 0; background: #cfe9ff; opacity: 0; pointer-events: none; }
+
+  .layer { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  /* ---------- Scene 1: boot terminal ---------- */
+  #term {
+    position: absolute; left: 140px; top: 290px; width: 800px; height: 500px;
+    border: 2px solid rgba(143,208,255,.35); border-radius: 22px;
+    background: rgba(10,16,36,.72);
+    box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 0 60px rgba(90,180,240,.06);
+    overflow: hidden;
+  }
+  #term .bar {
+    height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px;
+    border-bottom: 1px solid rgba(143,208,255,.2);
+    font-family: var(--mono); font-size: 18px; color: var(--ink-200); letter-spacing: .08em;
+  }
+  #term .bar i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  #term .body { padding: 30px 36px; font-family: var(--mono); font-size: 26px; line-height: 1.75; color: #dfe9ff; }
+  #term .line { white-space: pre; opacity: 0; }
+  #term .ok { color: #6be3a5; font-weight: 700; }
+  #term .cmd { color: var(--blue-300); }
+  .caret {
+    display: inline-block; width: 14px; height: 28px; background: var(--blue-300);
+    vertical-align: -5px; margin-left: 4px;
+  }
+  #prog { position: absolute; left: 36px; right: 36px; bottom: 36px; height: 14px; border-radius: 7px; background: rgba(143,208,255,.15); overflow: hidden; }
+  #prog b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3d8fd0, var(--blue-300)); border-radius: 7px; }
+
+  /* ---------- Logo ---------- */
+  .logo { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 20px 40px rgba(0,0,0,.45)) drop-shadow(0 0 30px rgba(143,208,255,.25)); }
+
+  #s2 .logoWrap { position: absolute; left: 340px; top: 220px; width: 400px; height: 400px; }
+  #ring1, #ring2 {
+    position: absolute; left: 540px; top: 420px; width: 400px; height: 400px; margin: -200px 0 0 -200px;
+    border-radius: 50%; border: 4px solid var(--blue-300);
+  }
+  #s2 .brand {
+    position: absolute; left: 0; right: 0; top: 690px; text-align: center;
+    font-weight: 900; font-size: 84px; letter-spacing: -.01em;
+  }
+  #s2 .brandSub {
+    position: absolute; left: 0; right: 0; top: 810px; text-align: center;
+    font-family: var(--mono); font-size: 24px; letter-spacing: .5em; color: var(--blue-300);
+  }
+
+  /* ---------- Title (scene 3 + outro) ---------- */
+  .pill {
+    position: absolute; left: 90px; width: 900px; height: 110px;
+    border: 2px solid rgba(143,208,255,.35); border-radius: 60px;
+    background: rgba(255,255,255,.04);
+    display: flex; align-items: center; padding: 0 48px 0 44px; gap: 30px;
+    font-family: var(--mono); font-size: 28px; letter-spacing: .2em; color: var(--blue-400);
+    white-space: nowrap; overflow: hidden;
+  }
+  .pill .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--blue-400); box-shadow: 0 0 16px var(--blue-400); }
+  .t1, .t2 {
+    position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; line-height: 1;
+    letter-spacing: -.02em; white-space: nowrap;
+  }
+  .t1 { font-size: 150px; color: #f4f7ff; }
+  .t2 { font-size: 160px; color: var(--blue-400); }
+  .t1 span, .t2 span { display: inline-block; }
+  .t1 span {
+    text-shadow:
+      1px 2px 0 #cfd8ee, 2px 4px 0 #3a4876, 3px 6px 0 #334069, 4px 8px 0 #2c385d,
+      5px 10px 0 #263051, 6px 12px 0 #1f2845, 7px 14px 0 #1a2140,
+      10px 26px 30px rgba(0,0,0,.45);
+  }
+  .t2 span {
+    text-shadow:
+      1px 2px 0 #4aa0dc, 2px 4px 0 #3b88c4, 3px 6px 0 #3477ae, 4px 8px 0 #2d6597,
+      5px 10px 0 #275682, 6px 12px 0 #20456b, 7px 14px 0 #1b3a5b,
+      10px 26px 30px rgba(0,0,0,.45);
+  }
+  .sub {
+    position: absolute; left: 80px; right: 80px; text-align: center;
+    font-weight: 500; font-size: 42px; line-height: 1.75; color: var(--ink-200); letter-spacing: -.01em;
+  }
+
+  /* ---------- Scene 4: features ---------- */
+  .kicker { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; color: var(--blue-400); }
+  .h2 { font-weight: 900; font-size: 68px; letter-spacing: -.02em; line-height: 1.2; }
+  .h2 em { font-style: normal; color: var(--blue-400); }
+  #s4 .head { position: absolute; left: 100px; top: 140px; }
+  #s4 .head .h2 { margin-top: 18px; }
+  .card {
+    position: absolute; left: 100px; width: 880px; height: 196px;
+    border-radius: 28px; padding: 0 44px; display: flex; align-items: center; gap: 36px;
+    background: linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.03));
+    border: 2px solid rgba(143,208,255,.28);
+    box-shadow: 0 24px 60px rgba(0,0,0,.28);
+  }
+  .card .ic {
+    flex: none; width: 118px; height: 118px; border-radius: 30px;
+    background: linear-gradient(160deg, #6cc0f6, #2f73c0);
+    display: grid; place-items: center;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 10px 24px rgba(40,110,190,.45);
+  }
+  .card .ic svg { width: 64px; height: 64px; }
+  .card .num { font-family: var(--mono); font-size: 20px; letter-spacing: .2em; color: var(--blue-300); }
+  .card h3 { font-size: 52px; font-weight: 900; letter-spacing: -.02em; line-height: 1.2; }
+  .card p { font-size: 28px; font-weight: 500; color: var(--ink-200); margin-top: 4px; }
+
+  /* ---------- Scene 5: browser ---------- */
+  #win {
+    position: absolute; left: 90px; top: 190px; width: 900px; height: 600px; border-radius: 26px;
+    background: #f4f7fd; overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,.5), 0 0 0 2px rgba(143,208,255,.3);
+  }
+  #win .chrome { height: 74px; background: #e1e8f6; display: flex; align-items: center; gap: 12px; padding: 0 24px; }
+  #win .chrome i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  #win .url {
+    margin-left: 18px; flex: 1; height: 44px; border-radius: 22px; background: #fff;
+    display: flex; align-items: center; padding: 0 22px; gap: 12px;
+    font-family: var(--mono); font-size: 19px; color: #3a4a74; white-space: nowrap; overflow: hidden;
+  }
+  #win .apps { position: absolute; left: 40px; right: 40px; top: 110px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+  .app {
+    height: 212px; border-radius: 22px; background: #fff;
+    border: 2px solid #dbe4f5; box-shadow: 0 8px 22px rgba(30,50,110,.10);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  }
+  .app .ai { width: 88px; height: 88px; border-radius: 24px; display: grid; place-items: center; }
+  .app .ai svg { width: 50px; height: 50px; }
+  .app b { font-size: 27px; font-weight: 700; color: #1d2a52; letter-spacing: -.02em; }
+  #cursor { position: absolute; width: 44px; height: 44px; left: 0; top: 0; }
+  .badges { position: absolute; left: 0; right: 0; top: 850px; display: flex; justify-content: center; gap: 22px; }
+  .badge {
+    display: flex; align-items: center; gap: 10px; height: 72px; padding: 0 26px; border-radius: 40px;
+    background: rgba(90,180,240,.14); border: 2px solid rgba(143,208,255,.4);
+    font-size: 27px; font-weight: 700; white-space: nowrap;
+  }
+  .badge svg { width: 30px; height: 30px; }
+  #s5 .kicker { position: absolute; left: 0; right: 0; top: 110px; text-align: center; }
+
+  /* ---------- Outro ---------- */
+  #s6 .logoWrap { position: absolute; left: 470px; top: 60px; width: 140px; height: 140px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div id="dots"></div>
+  <div id="particles"></div>
+  <div id="scan"></div>
+
+  <!-- Scene 1 : boot -->
+  <div class="layer" id="s1">
+    <div id="term">
+      <div class="bar"><i style="background:#ff6b6b"></i><i style="background:#ffc75a"></i><i style="background:#6be3a5"></i><span style="margin-left:14px">LOCAL_APPS.EXE</span></div>
+      <div class="body">
+        <div class="line" data-text="C:\> run LOCAL_APPS.EXE"><span class="cmd"></span></div>
+        <div class="line"><span class="ok">[ OK ]</span> 브라우저 엔진 확인</div>
+        <div class="line"><span class="ok">[ OK ]</span> 서식 작성 모듈 로드</div>
+        <div class="line"><span class="ok">[ OK ]</span> 데이터 정리 모듈 로드</div>
+        <div class="line"><span class="ok">[ OK ]</span> 일괄 출력 모듈 로드</div>
+      </div>
+      <div id="prog"><b></b></div>
+    </div>
+  </div>
+
+  <!-- Scene 2 : logo reveal -->
+  <div class="layer" id="s2">
+    <div id="ring1"></div><div id="ring2"></div>
+    <div class="logoWrap"></div>
+    <div class="brand"></div>
+    <div class="brandSub">WELFARE INSIGHT</div>
+  </div>
+
+  <!-- Scene 3 : title -->
+  <div class="layer" id="s3">
+    <div class="pill" style="top:120px"><span class="dot"></span><span class="pillText" data-text="LOCAL_APPS.EXE — RUNNING STABLE"></span></div>
+    <div class="t1" style="top:330px" data-text="복지인사이트"></div>
+    <div class="t2" style="top:530px" data-text="로컬앱스"></div>
+    <div class="sub" style="top:790px">
+      <div class="subL">사회복지 현장을 위한 로컬 업무 프로그램 모음집.</div>
+      <div class="subL">서식 작성, 데이터 정리, 일괄 출력까지.</div>
+    </div>
+  </div>
+
+  <!-- Scene 4 : features -->
+  <div class="layer" id="s4">
+    <div class="head">
+      <div class="kicker">// FEATURES</div>
+      <div class="h2">현장에서 <em>바로 쓰는</em> 도구</div>
+    </div>
+    <div class="card" style="top:380px">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
+      <div><div class="num">01</div><h3>서식 작성</h3><p>상담일지 · 계획서 · 회의록을 양식 그대로</p></div>
+    </div>
+    <div class="card" style="top:604px">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></div>
+      <div><div class="num">02</div><h3>데이터 정리</h3><p>엑셀 명단 · 통계를 클릭 몇 번으로 정리</p></div>
+    </div>
+    <div class="card" style="top:828px">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></div>
+      <div><div class="num">03</div><h3>일괄 출력</h3><p>수료증 · 안내문을 한 번에 인쇄 · PDF</p></div>
+    </div>
+  </div>
+
+  <!-- Scene 5 : browser -->
+  <div class="layer" id="s5">
+    <div class="kicker">// RUNS IN YOUR BROWSER</div>
+    <div id="win">
+      <div class="chrome">
+        <i style="background:#ff6b6b"></i><i style="background:#ffc75a"></i><i style="background:#6be3a5"></i>
+        <div class="url"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3a4a74" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="urlText" data-text="file:///C:/복지인사이트/local-apps/index.html"></span></div>
+      </div>
+      <div class="apps"></div>
+    </div>
+    <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l16 10-7 1.6L9.4 21z" fill="#fff" stroke="#141c38" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <div class="badges">
+      <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="#8fd0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>설치 없음</div>
+      <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="#8fd0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>브라우저로 실행</div>
+      <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="#8fd0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>데이터는 내 PC에만</div>
+    </div>
+  </div>
+
+  <!-- Scene 6 : outro -->
+  <div class="layer" id="s6">
+    <div class="logoWrap"></div>
+    <div class="pill" style="top:250px"><span class="dot"></span><span>LOCAL_APPS.EXE — RUNNING STABLE</span></div>
+    <div class="t1" style="top:430px" data-text="복지인사이트"></div>
+    <div class="t2" style="top:630px" data-text="로컬앱스"></div>
+    <div class="sub" style="top:880px"><div class="subL">현장에서 바로 쓸 수 있는 도구를 모았습니다.</div></div>
+  </div>
+
+  <div id="vignette"></div>
+  <div id="flash"></div>
+</div>
+
+<template id="logoTpl">
+  <svg class="logo" viewBox="-220 -220 440 440">
+    <defs>
+      <radialGradient id="lg" cx="35%" cy="30%" r="80%">
+        <stop offset="0" stop-color="#2f55a8"/><stop offset="1" stop-color="#1c3677"/>
+      </radialGradient>
+    </defs>
+    <circle class="disc" r="210" fill="url(#lg)" stroke="rgba(190,225,255,.55)" stroke-width="5"/>
+    <circle class="head" cx="0" cy="-112" r="54" fill="#fff"/>
+    <g class="book">
+      <g class="pageL">
+        <path d="M-10 -28 C-50 -44 -100 -44 -138 -30 L-138 150 C-100 134 -50 136 -10 158 Z" fill="#fff"/>
+        <path d="M-150 62 H-86 M-150 100 H-86" stroke="#24438f" stroke-width="16" stroke-linecap="round"/>
+        <path d="M-34 -12 V132" stroke="#24438f" stroke-width="18" stroke-linecap="round"/>
+      </g>
+      <g class="pageR">
+        <path d="M10 -28 C50 -44 100 -44 138 -30 L138 150 C100 134 50 136 10 158 Z" fill="#fff"/>
+        <path d="M-2 -12 V140" stroke="#24438f" stroke-width="16" stroke-linecap="round"/>
+      </g>
+    </g>
+  </svg>
+</template>
+
+<script>
+(() => {
+  const FPS = 30, DURATION = 24;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // ---------- easing ----------
+  const cl = x => Math.max(0, Math.min(1, x));
+  const p = (t, a, b) => cl((t - a) / (b - a));
+  const out3 = x => 1 - Math.pow(1 - x, 3);
+  const in3 = x => x * x * x;
+  const inOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const back = x => { const c = 1.70158, c3 = c + 1; return 1 + c3 * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const elastic = x => x === 0 || x === 1 ? x : Math.pow(2, -10 * x) * Math.sin((x * 10 - .75) * (2 * Math.PI / 3)) + 1;
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const fade = (t, a, b, c, d) => Math.min(p(t, a, b), 1 - p(t, c, d)); // in a→b, out c→d
+  const tf = (el, o, x = 0, y = 0, s = 1, extra = '') => {
+    el.style.opacity = o;
+    el.style.transform = `translate(${x}px,${y}px) scale(${s}) ${extra}`;
+  };
+
+  // ---------- build DOM ----------
+  $$('.logoWrap').forEach(w => w.appendChild($('#logoTpl').content.cloneNode(true)));
+  $$('.t1,.t2').forEach(el => { el.innerHTML = [...el.dataset.text].map(c => `<span>${c}</span>`).join(''); });
+  $('#s2 .brand').innerHTML = [...'복지인사이트'].map(c => `<span style="display:inline-block">${c}</span>`).join('');
+
+  const APPS = [
+    ['상담일지 작성기', '#5ab4f0', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
+    ['명단 정리기', '#6be3a5', '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>'],
+    ['수료증 일괄발급', '#ffc75a', '<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>'],
+    ['급여계획서 도우미', '#b69cff', '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'],
+    ['회의록 생성기', '#ff8f8f', '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
+    ['통계 대시보드', '#5ad1d8', '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'],
+  ];
+  $('#win .apps').innerHTML = APPS.map(([n, c, d]) =>
+    `<div class="app"><div class="ai" style="background:${c}22"><svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div><b>${n}</b></div>`
+  ).join('');
+
+  // deterministic particles
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const PTS = Array.from({ length: 46 }, () => ({ x: rnd() * 1080, y: rnd() * 1080, r: 1.5 + rnd() * 3.5, v: 10 + rnd() * 30, ph: rnd() * 6.28, a: .15 + rnd() * .45 }));
+  $('#particles').innerHTML = PTS.map(() => '<div class="pt"></div>').join('');
+  const ptEls = $$('#particles .pt');
+
+  const typed = (el, full, x) => { el.textContent = full.slice(0, Math.round(full.length * cl(x))); };
+
+  // ---------- render ----------
+  function render(t) {
+    // background
+    $('#grid').style.transform = `translate(${-(t * 8) % 60}px, ${-(t * 14) % 60}px)`;
+    $('#dots').style.transform = `translate(${Math.sin(t * .4) * 10}px, ${Math.cos(t * .3) * 10}px)`;
+    $('#scan').style.transform = `translateY(${((t * 260) % 1400) - 200}px)`;
+    PTS.forEach((q, i) => {
+      const y = ((q.y - t * q.v) % 1080 + 1080) % 1080;
+      const x = q.x + Math.sin(t * .8 + q.ph) * 14;
+      const e = ptEls[i];
+      e.style.cssText = `left:${x}px;top:${y}px;width:${q.r * 2}px;height:${q.r * 2}px;opacity:${q.a * (.6 + .4 * Math.sin(t * 2 + q.ph))}`;
+    });
+
+    // ===== Scene 1: boot (0 – 3.4) =====
+    {
+      const s1 = $('#s1');
+      const o = fade(t, 0, .35, 3.0, 3.4);
+      tf(s1, o, 0, 0, lerp(1, .92, in3(p(t, 3.0, 3.4))));
+      const lines = $$('#term .line');
+      lines[0].style.opacity = t > .3 ? 1 : 0;
+      const cmd = lines[0].dataset.text;
+      const k = Math.round(cmd.length * p(t, .4, 1.3));
+      const caretOn = Math.floor(t * 3) % 2 === 0 || (t > .4 && t < 1.3);
+      lines[0].innerHTML = `<span class="cmd">${cmd.slice(0, k).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>` + (t < 1.45 && caretOn ? '<span class="caret"></span>' : '');
+      [1.5, 1.8, 2.1, 2.4].forEach((st, i) => {
+        const x = p(t, st, st + .18);
+        lines[i + 1].style.opacity = x;
+        lines[i + 1].style.transform = `translateX(${(1 - out3(x)) * -20}px)`;
+      });
+      $('#prog b').style.width = `${inOut(p(t, 1.4, 2.9)) * 100}%`;
+    }
+
+    // ===== Scene 2: logo reveal (3.2 – 7.0) =====
+    {
+      const s2 = $('#s2');
+      const o = fade(t, 3.2, 3.3, 6.6, 7.0);
+      tf(s2, o, 0, 0, 1);
+      const w = $('#s2 .logoWrap');
+      const pop = elastic(p(t, 3.3, 4.5));
+      const exit = in3(p(t, 6.6, 7.0));
+      w.style.transform = `translateY(${-exit * 60}px) scale(${pop * (1 - exit * .3)}) rotate(${(1 - out3(p(t, 3.3, 4.2))) * -90}deg)`;
+      const svg = $('#s2 .logo');
+      const openX = back(p(t, 3.8, 4.5));
+      $('.pageL', svg).setAttribute('transform', `scale(${Math.max(.001, openX)},1)`);
+      $('.pageR', svg).setAttribute('transform', `scale(${Math.max(.001, openX)},1)`);
+      const hb = p(t, 4.2, 4.9);
+      const hy = hb <= 0 ? -120 : (1 - elastic(hb)) * -120;
+      $('.head', svg).setAttribute('transform', `translate(0,${hy}) scale(${out3(p(t, 4.2, 4.5))})`);
+      [['#ring1', 3.6], ['#ring2', 4.0]].forEach(([id, st]) => {
+        const x = p(t, st, st + 1.3);
+        const r = $(id);
+        r.style.opacity = x > 0 && x < 1 ? (1 - x) * .8 : 0;
+        r.style.transform = `scale(${1 + out3(x) * .9})`;
+      });
+      $$('#s2 .brand span').forEach((sp, i) => {
+        const x = p(t, 4.7 + i * .07, 5.15 + i * .07);
+        sp.style.opacity = x;
+        sp.style.transform = `translateY(${(1 - back(x)) * 50}px)`;
+      });
+      const bs = $('#s2 .brandSub');
+      const bx = p(t, 5.3, 5.8);
+      bs.style.opacity = bx;
+      bs.style.letterSpacing = `${lerp(1.2, .5, out3(bx))}em`;
+    }
+
+    // ===== Scene 3: title (6.9 – 11.8) =====
+    {
+      const s3 = $('#s3');
+      const o = fade(t, 6.9, 7.0, 11.4, 11.8);
+      tf(s3, o, 0, -in3(p(t, 11.4, 11.8)) * 80, 1);
+      const pill = $('#s3 .pill');
+      const px = out3(p(t, 7.0, 7.5));
+      pill.style.opacity = px;
+      pill.style.transform = `translateY(${(1 - px) * -60}px)`;
+      pill.style.width = `${lerp(110, 900, inOut(p(t, 7.2, 7.8)))}px`;
+      const pt = $('#s3 .pillText');
+      typed(pt, pt.dataset.text, p(t, 7.7, 8.7));
+      $('#s3 .dot').style.opacity = t > 8.7 ? (Math.floor(t * 2.5) % 2 ? .35 : 1) : 1;
+      $$('#s3 .t1 span').forEach((sp, i) => {
+        const x = p(t, 7.4 + i * .08, 7.95 + i * .08);
+        sp.style.opacity = cl(x * 3);
+        sp.style.transform = `translateY(${(1 - out3(x)) * -120}px) scale(${lerp(1.4, 1, back(x))})`;
+      });
+      $$('#s3 .t2 span').forEach((sp, i) => {
+        const x = p(t, 8.2 + i * .1, 8.8 + i * .1);
+        sp.style.opacity = cl(x * 3);
+        sp.style.transform = `translateY(${(1 - back(x)) * 90}px) rotate(${(1 - out3(x)) * 12}deg)`;
+      });
+      $$('#s3 .subL').forEach((l, i) => {
+        const x = out3(p(t, 9.1 + i * .35, 9.7 + i * .35));
+        l.style.opacity = x;
+        l.style.transform = `translateY(${(1 - x) * 26}px)`;
+      });
+    }
+
+    // ===== Scene 4: features (11.7 – 16.6) =====
+    {
+      const s4 = $('#s4');
+      const o = fade(t, 11.7, 11.8, 16.2, 16.6);
+      tf(s4, o, -in3(p(t, 16.2, 16.6)) * 120, 0, 1);
+      const hd = out3(p(t, 11.8, 12.4));
+      const head = $('#s4 .head');
+      head.style.opacity = hd;
+      head.style.transform = `translateX(${(1 - hd) * -60}px)`;
+      $$('#s4 .card').forEach((c, i) => {
+        const x = p(t, 12.3 + i * .55, 13.0 + i * .55);
+        c.style.opacity = cl(x * 2);
+        c.style.transform = `translateX(${(1 - back(x)) * 700}px)`;
+        const ic = $('.ic', c);
+        const b = p(t, 12.8 + i * .55, 13.3 + i * .55);
+        ic.style.transform = `scale(${lerp(.4, 1, elastic(b))}) rotate(${(1 - out3(b)) * -30}deg)`;
+        // subtle highlight sweep
+        const hl = p(t, 14.4 + i * .25, 14.9 + i * .25);
+        c.style.borderColor = `rgba(143,208,255,${.28 + Math.sin(hl * Math.PI) * .6})`;
+      });
+    }
+
+    // ===== Scene 5: browser (16.5 – 20.8) =====
+    {
+      const s5 = $('#s5');
+      const o = fade(t, 16.5, 16.6, 20.4, 20.8);
+      tf(s5, o, 0, 0, lerp(1, 1.08, in3(p(t, 20.4, 20.8))));
+      const k = $('#s5 .kicker');
+      k.style.opacity = p(t, 16.6, 17.0);
+      const win = $('#win');
+      const wx = p(t, 16.6, 17.3);
+      win.style.opacity = cl(wx * 2);
+      win.style.transform = `translateY(${(1 - out3(wx)) * 120}px) scale(${lerp(.85, 1, back(wx))})`;
+      const ut = $('#win .urlText');
+      typed(ut, ut.dataset.text, p(t, 17.1, 17.9));
+      $$('#win .app').forEach((a, i) => {
+        const x = p(t, 17.9 + i * .1, 18.4 + i * .1);
+        a.style.opacity = cl(x * 2);
+        a.style.transform = `scale(${lerp(.5, 1, back(x))})`;
+      });
+      // cursor glides to first app and clicks it
+      const cur = $('#cursor');
+      const cx = inOut(p(t, 18.4, 19.2));
+      const cxp = lerp(900, 262, cx), cyp = lerp(820, 372, cx);
+      const click = p(t, 19.25, 19.5);
+      const press = Math.sin(click * Math.PI);
+      cur.style.opacity = p(t, 18.3, 18.5);
+      cur.style.transform = `translate(${cxp}px,${cyp}px) scale(${1 - press * .2})`;
+      const first = $('#win .app');
+      if (t > 19.25) {
+        first.style.transform = `scale(${1 - press * .06})`;
+        first.style.borderColor = click > 0 ? '#5ab4f0' : '#dbe4f5';
+        first.style.boxShadow = `0 0 0 ${press * 10}px rgba(90,180,240,.25), 0 8px 22px rgba(30,50,110,.10)`;
+      } else {
+        first.style.borderColor = '#dbe4f5';
+        first.style.boxShadow = '';
+      }
+      $$('#s5 .badge').forEach((b, i) => {
+        const x = p(t, 19.4 + i * .18, 19.9 + i * .18);
+        b.style.opacity = x;
+        b.style.transform = `translateY(${(1 - back(x)) * 40}px)`;
+      });
+    }
+
+    // ===== Scene 6: outro (20.7 – 24) =====
+    {
+      const s6 = $('#s6');
+      tf(s6, p(t, 20.7, 20.8), 0, 0, 1);
+      const lw = $('#s6 .logoWrap');
+      const lx = p(t, 20.8, 21.6);
+      lw.style.opacity = cl(lx * 3);
+      lw.style.transform = `scale(${elastic(lx)})`;
+      const svg = $('#s6 .logo');
+      $('.pageL', svg).setAttribute('transform', 'scale(1,1)');
+      $('.pageR', svg).setAttribute('transform', 'scale(1,1)');
+      const pill = $('#s6 .pill');
+      const px = out3(p(t, 21.0, 21.5));
+      pill.style.opacity = px;
+      pill.style.transform = `scale(${lerp(.8, 1, px)})`;
+      $('#s6 .dot').style.opacity = Math.floor(t * 2.5) % 2 ? .35 : 1;
+      $$('#s6 .t1 span').forEach((sp, i) => {
+        const x = p(t, 20.9 + i * .05, 21.4 + i * .05);
+        sp.style.opacity = cl(x * 3);
+        sp.style.transform = `translateY(${(1 - back(x)) * 70}px)`;
+      });
+      $$('#s6 .t2 span').forEach((sp, i) => {
+        const x = p(t, 21.3 + i * .07, 21.8 + i * .07);
+        sp.style.opacity = cl(x * 3);
+        sp.style.transform = `translateY(${(1 - back(x)) * 70}px) scale(${lerp(.6, 1, back(x))})`;
+      });
+      const sl = $('#s6 .subL');
+      const sx = out3(p(t, 22.0, 22.6));
+      sl.style.opacity = sx; sl.style.transform = `translateY(${(1 - sx) * 20}px)`;
+      // gentle breathing hold
+      const hold = p(t, 22.6, 24);
+      $$('#s6 .t1, #s6 .t2').forEach(e => e.style.transform = `scale(${1 + hold * .02})`);
+    }
+
+    // flash on scene transitions
+    const flashes = [3.25, 20.72];
+    $('#flash').style.opacity = Math.max(...flashes.map(f => { const x = (t - f) / .35; return x < 0 || x > 1 ? 0 : (1 - x) * .35; }));
+  }
+
+  window.DURATION = DURATION; window.FPS = FPS;
+  window.renderAt = render;
+
+  const render_mode = new URLSearchParams(location.search).has('render');
+  if (!render_mode) {
+    document.fonts.ready.then(() => {
+      let t0 = performance.now();
+      const loop = now => {
+        const t = ((now - t0) / 1000) % (DURATION + 1);
+        render(Math.min(t, DURATION));
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
+  } else {
+    render(0);
+  }
+})();
+</script>
+</body>
+</html>
